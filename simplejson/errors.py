@@ -1,15 +1,19 @@
 """Error classes used by simplejson
 """
+import re
+
 __all__ = ['JSONDecodeError']
+
+_NEWLINE = re.compile('\r\n|\r|\n')
 
 
 def linecol(doc, pos):
-    lineno = doc.count('\n', 0, pos) + 1
-    if lineno == 1:
-        colno = pos + 1
-    else:
-        colno = pos - doc.rindex('\n', 0, pos)
-    return lineno, colno
+    lineno = 1
+    last = -1
+    for match in _NEWLINE.finditer(doc, 0, pos):
+        lineno += 1
+        last = match.end() - 1
+    return lineno, pos - last
 
 
 def errmsg(msg, doc, pos, end=None):

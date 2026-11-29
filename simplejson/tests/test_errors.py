@@ -41,6 +41,12 @@ class TestErrors(TestCase):
         self.assertEqual(err.endlineno, 3)
         self.assertEqual(err.endcolno, 2)
 
+    def test_decode_error_bare_carriage_return_lines(self):
+        with self.assertRaises(json.JSONDecodeError) as cm:
+            json.loads('{\r"a":1,\r"b" 2}')
+        self.assertEqual(cm.exception.lineno, 3)
+        self.assertEqual(cm.exception.colno, 5)
+
     def test_scan_error(self):
         err = None
         for t in (text_type, b):
