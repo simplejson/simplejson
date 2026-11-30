@@ -14,17 +14,10 @@ import sys
 import simplejson as json
 
 def main():
-    if len(sys.argv) == 1:
-        infile = sys.stdin
-        outfile = sys.stdout
-    elif len(sys.argv) == 2:
-        infile = open(sys.argv[1], 'rb')
-        outfile = sys.stdout
-    elif len(sys.argv) == 3:
-        infile = open(sys.argv[1], 'rb')
-        outfile = open(sys.argv[2], 'w')
-    else:
+    args = sys.argv[1:]
+    if len(args) > 2:
         raise SystemExit(sys.argv[0] + " [infile [outfile]]")
+    infile = open(args[0], 'rb') if args else sys.stdin
     with infile:
         try:
             obj = json.load(infile,
@@ -32,6 +25,7 @@ def main():
                             use_decimal=True)
         except ValueError:
             raise SystemExit(sys.exc_info()[1])
+    outfile = open(args[1], 'w') if len(args) == 2 else sys.stdout
     with outfile:
         json.dump(obj, outfile, sort_keys=True, indent='    ', use_decimal=True)
         outfile.write('\n')

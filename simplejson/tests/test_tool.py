@@ -110,6 +110,21 @@ class TestTool(unittest.TestCase):
     def test_utf8_infile_outfile(self):
         self.assert_utf8_infile(use_outfile=True)
 
+    def test_infile_same_as_outfile(self):
+        infile, infile_name = open_temp_file()
+        try:
+            infile.write(self.data.encode())
+            infile.close()
+            self.assertEqual(
+                self.runTool(args=[infile_name, infile_name]),
+                [])
+            with open(infile_name, 'rb') as f:
+                self.assertEqual(
+                    f.read().decode('utf8').splitlines(),
+                    self.expect.splitlines())
+        finally:
+            os.unlink(infile_name)
+
     def test_infile_outfile(self):
         infile, infile_name = open_temp_file()
         try:
