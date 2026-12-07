@@ -67,6 +67,18 @@ class TestTool(unittest.TestCase):
             self.runTool(data=self.data.encode()),
             self.expect.splitlines())
 
+    def test_utf8_stdin(self):
+        env = dict(os.environ, PYTHONUTF8='0', LC_ALL='C',
+                   PYTHONCOERCECLOCALE='0')
+        env.pop('PYTHONIOENCODING', None)
+        lines = self.runTool(data=b'{"\xc3\xa4": "\xf0\x9f\x9a\x80"}', env=env)
+        self.assertEqual(lines, ['{', '    "\\u00e4": "\\ud83d\\ude80"', '}'])
+
+    @unittest.skipIf(sys.version_info[0] < 3, "stdin is binary on Python 2")
+    def test_explicit_stdin_encoding(self):
+        env = dict(os.environ, PYTHONIOENCODING='latin-1')
+        self.assertEqual(self.runTool(data=b'"\xe4"', env=env), ['"\\u00e4"'])
+
     def test_infile_stdout(self):
         infile, infile_name = open_temp_file()
         try:
