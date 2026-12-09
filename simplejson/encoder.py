@@ -614,7 +614,7 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
                             _asdict = _namedtuple_as_object and call_method(value, '_asdict')
                             if _asdict:
                                 dct = _asdict[0]
-                                if not isinstance(dct, dict):
+                                if not isinstance(dct, _dict_types):
                                     raise TypeError("_asdict() must return a dict, not %s" % (type(dct).__name__,))
                                 chunks = _iterencode_method(value, dct,
                                                             _current_indent_level, _iterencode_dict)
@@ -752,7 +752,7 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
                             if _asdict:
                                 # Not `dct`: the note below names dct's type.
                                 asdict_dct = _asdict[0]
-                                if not isinstance(asdict_dct, dict):
+                                if not isinstance(asdict_dct, _dict_types):
                                     raise TypeError("_asdict() must return a dict, not %s" % (type(asdict_dct).__name__,))
                                 chunks = _iterencode_method(value, asdict_dct,
                                                             _current_indent_level, _iterencode_dict)
@@ -815,7 +815,7 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
                            and call_method(o, '_asdict'))
                 if _asdict:
                     dct = _asdict[0]
-                    if not isinstance(dct, dict):
+                    if not isinstance(dct, _dict_types):
                         raise TypeError("_asdict() must return a dict, not %s" % (type(dct).__name__,))
                     for chunk in _iterencode_method(o, dct,
                                                   _current_indent_level, _iterencode_dict):
