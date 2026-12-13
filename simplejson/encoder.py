@@ -696,10 +696,6 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
                 newline_indent = None
                 item_separator = _item_separator
             first = True
-            if _PY3:
-                iteritems = dct.items()
-            else:
-                iteritems = dct.iteritems()
             if _item_sort_key is not None:
                 items = []
                 for k, v in dct.items():
@@ -709,8 +705,10 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
                             continue
                     items.append((k, v))
                 items.sort(key=_item_sort_key)
+            elif _PY3:
+                items = dct.items()
             else:
-                items = iteritems
+                items = dct.iteritems()
             for key, value in items:
                 if _item_sort_key is None and not isinstance(key, string_types):
                     key = _stringify_key(key)
