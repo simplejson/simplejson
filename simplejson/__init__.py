@@ -435,7 +435,8 @@ def load(fp, encoding=None, cls=None, object_hook=None, parse_float=None,
     for JSON integers (e.g. :class:`float`).
 
     *allow_nan*, if True (default false), will allow the parser to
-    accept the non-standard floats ``NaN``, ``Infinity``, and ``-Infinity``
+    accept the non-standard floats ``NaN``, ``Infinity``, and ``-Infinity``,
+    as well as numbers that overflow to infinity (e.g. ``1e400``),
     and enable the use of the deprecated *parse_constant*.
 
     If *use_decimal* is true (default: ``False``) then it implies
@@ -494,7 +495,8 @@ def loads(s, encoding=None, cls=None, object_hook=None, parse_float=None,
     for JSON integers (e.g. :class:`float`).
 
     *allow_nan*, if True (default false), will allow the parser to
-    accept the non-standard floats ``NaN``, ``Infinity``, and ``-Infinity``
+    accept the non-standard floats ``NaN``, ``Infinity``, and ``-Infinity``,
+    as well as numbers that overflow to infinity (e.g. ``1e400``),
     and enable the use of the deprecated *parse_constant*.
 
     If *use_decimal* is true (default: ``False``) then it implies

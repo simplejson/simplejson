@@ -359,7 +359,8 @@ class JSONDecoder(object):
         for JSON integers (e.g. :class:`float`).
 
         *allow_nan*, if True (default false), will allow the parser to
-        accept the non-standard floats ``NaN``, ``Infinity``, and ``-Infinity``.
+        accept the non-standard floats ``NaN``, ``Infinity``, and ``-Infinity``,
+        as well as numbers that overflow to infinity (e.g. ``1e400``).
 
         *parse_constant*, if specified, will be
         called with one of the following strings: ``'-Infinity'``,
@@ -377,6 +378,7 @@ class JSONDecoder(object):
         self.encoding = encoding
         self.object_hook = object_hook
         self.object_pairs_hook = object_pairs_hook
+        self.allow_nan = allow_nan
         self.parse_float = float if parse_float is None else parse_float
         self.parse_int = bounded_int if parse_int is None else parse_int
         if parse_constant is None:

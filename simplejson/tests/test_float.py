@@ -37,6 +37,32 @@ class TestFloat(TestCase):
             else:
                 self.fail('Unexpected success encoding %r' % (f,))
 
+    def test_overflow_deny(self):
+        # Numbers that overflow to infinity are rejected when allow_nan
+        # is false, matching the Infinity/-Infinity literals.
+        for s in ('1e400', '-1e400', '2e308', '[1e400]', '{"a": -1e400}'):
+            self.assertRaises(ValueError, json.loads, s, allow_nan=False)
+            self.assertRaises(ValueError, json.loads, s)
+
+    def test_overflow_allow(self):
+        self.assertEqual(json.loads('1e400', allow_nan=True), PosInf)
+        self.assertEqual(json.loads('-1e400', allow_nan=True), NegInf)
+
+    def test_overflow_hooks_unaffected(self):
+        # A custom parse_float is responsible for its own result.
+        self.assertEqual(
+            json.loads('1e400', parse_float=lambda x: ('float', x)),
+            ('float', '1e400'))
+        # use_decimal keeps the exact value.
+        self.assertEqual(
+            str(json.loads('1e400', use_decimal=True)), '1E+400')
+
+    def test_underflow_and_max(self):
+        self.assertEqual(json.loads('1e-400'), 0.0)
+        self.assertEqual(json.loads('-1e-400'), -0.0)
+        self.assertEqual(
+            json.loads('1.7976931348623157e308'), sys.float_info.max)
+
     def test_floats(self):
         for num in [1617161771.7650001, math.pi, math.pi**100,
                     math.pi**-100, 3.1]:

@@ -1,5 +1,6 @@
 """JSON token scanner
 """
+import math
 import re
 from .errors import JSONDecodeError
 
@@ -28,6 +29,7 @@ def py_make_scanner(context):
     parse_float = context.parse_float
     parse_int = context.parse_int
     parse_constant = context.parse_constant
+    allow_nan = getattr(context, 'allow_nan', False)
     object_hook = context.object_hook
     object_pairs_hook = context.object_pairs_hook
     array_hook = context.array_hook
@@ -59,6 +61,11 @@ def py_make_scanner(context):
             integer, frac, exp = m.groups()
             if frac or exp:
                 res = parse_float(integer + (frac or '') + (exp or ''))
+                if (not allow_nan and parse_float is float
+                        and math.isinf(res)):
+                    raise JSONDecodeError(
+                        'Out of range float values are not JSON compliant',
+                        string, idx)
             else:
                 res = parse_int(integer)
             return res, m.end()
