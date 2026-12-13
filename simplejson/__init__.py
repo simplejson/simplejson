@@ -424,6 +424,10 @@ def load(fp, encoding=None, cls=None, object_hook=None, parse_float=None,
     insertion). If *object_hook* is also defined, the *object_pairs_hook*
     takes priority.
 
+    *array_hook*, if specified, is called with each decoded array as a
+    list, including empty arrays. Its return value replaces the list.
+    Nested arrays are processed from the inside out.
+
     *parse_float*, if specified, will be called with the string of every
     JSON float to be decoded. By default, this is equivalent to
     ``float(num_str)``. This can be used to use another datatype or parser
@@ -482,6 +486,10 @@ def loads(s, encoding=None, cls=None, object_hook=None, parse_float=None,
     example, :func:`collections.OrderedDict` will remember the order of
     insertion). If *object_hook* is also defined, the *object_pairs_hook*
     takes priority.
+
+    *array_hook*, if specified, is called with each decoded array as a
+    list, including empty arrays. Its return value replaces the list.
+    Nested arrays are processed from the inside out.
 
     *parse_float*, if specified, will be called with the string of every
     JSON float to be decoded.  By default, this is equivalent to
