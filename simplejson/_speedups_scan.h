@@ -156,6 +156,15 @@ JSON_SCAN_FN(_match_number)(PyScannerObject *s, PyObject *pystr,
         }
         else {
             rval = JSON_SCAN_PARSE_FLOAT_FAST(numstr);
+            if (rval != NULL && !s->allow_nan &&
+                Py_IS_INFINITY(PyFloat_AS_DOUBLE(rval))) {
+                /* e.g. 1e400 overflows to inf; reject it when
+                   allow_nan is false, matching the Infinity literal. */
+                Py_DECREF(rval);
+                Py_DECREF(numstr);
+                raise_errmsg(state, ERR_FLOAT_OUT_OF_RANGE, pystr, start);
+                return NULL;
+            }
         }
     }
     else {

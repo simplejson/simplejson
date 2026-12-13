@@ -230,6 +230,7 @@ JSON_Accu_Destroy(JSON_Accu *acc);
 #define ERR_STRING_ESC4 "Invalid \\uXXXX escape sequence"
 #define ERR_TRAILING_COMMA_OBJECT "Illegal trailing comma before end of object"
 #define ERR_TRAILING_COMMA_ARRAY "Illegal trailing comma before end of array"
+#define ERR_FLOAT_OUT_OF_RANGE "Out of range float values are not JSON compliant"
 
 
 typedef struct _PyScannerObject {
@@ -238,6 +239,7 @@ typedef struct _PyScannerObject {
     PyObject *encoding;
     PyObject *strict_bool;
     int strict;
+    int allow_nan;
     PyObject *object_hook;
     PyObject *pairs_hook;
     PyObject *array_hook;
@@ -2493,6 +2495,21 @@ scanner_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
     s->strict = PyObject_IsTrue(s->strict_bool);
     if (s->strict < 0)
         goto bail;
+    {
+        PyObject *allow_nan_obj = PyObject_GetAttrString(ctx, "allow_nan");
+        if (allow_nan_obj == NULL) {
+            /* Contexts predating the allow_nan attribute deny
+               out-of-range floats, matching the decoder default. */
+            PyErr_Clear();
+            s->allow_nan = 0;
+        }
+        else {
+            s->allow_nan = PyObject_IsTrue(allow_nan_obj);
+            Py_DECREF(allow_nan_obj);
+            if (s->allow_nan < 0)
+                goto bail;
+        }
+    }
     LOAD_ATTR(object_hook, "object_hook");
     LOAD_ATTR(pairs_hook, "object_pairs_hook");
     LOAD_ATTR(array_hook, "array_hook");
