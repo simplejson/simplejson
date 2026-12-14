@@ -529,6 +529,23 @@ class TestListEncodingPaths(TestCase):
             json.dumps(data, tuple_as_array=True),
             '[1, 2, 3]')
 
+    def test_list_subclass_with_lazy_items(self):
+        class LazyList(list):
+            def __iter__(self):
+                return iter([1, 2])
+
+        for indent in (None, 2):
+            self.assertEqual(json.dumps(LazyList(), indent=indent),
+                             json.dumps([1, 2], indent=indent))
+
+    def test_tuple_subclass_with_false_truth_value(self):
+        class FalsyTuple(tuple):
+            def __bool__(self):
+                return False
+            __nonzero__ = __bool__
+
+        self.assertEqual(json.dumps([FalsyTuple((1, 2))]), '[[1, 2]]')
+
     def test_empty_list(self):
         self.assertEqual(json.dumps([]), '[]')
 

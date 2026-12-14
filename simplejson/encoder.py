@@ -556,11 +556,11 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
         # _origin is the object being encoded: lst itself, or under
         # iterable_as_array the iterable that produced the iterator lst.
         # It is the circular reference marker (a fresh iterator would
-        # never match) and is named in error notes. An iterator's truth
-        # value says nothing about emptiness, so only lists and tuples
-        # take the fast path.
+        # never match) and is named in error notes. Only exact lists and
+        # tuples can use the empty fast path: subclasses can override
+        # truth testing or yield items from custom iterators.
         if _origin is None:
-            if not lst:
+            if (type(lst) is list or type(lst) is tuple) and not lst:
                 yield '[]'
                 return
             _origin = lst
@@ -635,7 +635,7 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
                         _origin, i)
                     raise
             if first:
-                # iterable_as_array misses the fast path at the top
+                # Subclasses and iterable_as_array miss the fast path above.
                 yield '[]'
             else:
                 if newline_indent is not None:
