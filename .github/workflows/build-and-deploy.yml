@@ -462,7 +462,7 @@ jobs:
       - name: Remove Pyodide wheels before upload
         run: rm -f dist/*pyodide*.whl
 
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   upload_pypi_test:
     needs: [build_wheels, build_wheels_py27, build_pyodide_wheel, build_sdist]
@@ -487,6 +487,6 @@ jobs:
       - name: Remove Pyodide wheels before upload
         run: rm -f dist/*pyodide*.whl
 
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
