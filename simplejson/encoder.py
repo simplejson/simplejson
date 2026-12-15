@@ -677,7 +677,7 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
         return key
 
     def _iterencode_dict(dct, _current_indent_level):
-        if not dct:
+        if len(dct) == 0:
             yield '{}'
             return
         if markers is not None:
