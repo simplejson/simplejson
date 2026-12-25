@@ -17,6 +17,14 @@ class ForJsonList(object):
         return ['list']
 
 
+class ForJsonIterable(object):
+    def __iter__(self):
+        return iter([1, 2])
+
+    def for_json(self):
+        return 'custom value'
+
+
 class DictForJson(dict):
     def for_json(self):
         return {'alpha': 1}
@@ -62,6 +70,20 @@ class TestForJson(unittest.TestCase):
         self.assertRoundTrip(
             ForJsonList(),
             ForJsonList().for_json())
+
+    def test_for_json_takes_precedence_over_iterable_as_array(self):
+        value = ForJsonIterable()
+        default_calls = []
+        self.assertEqual(
+            json.dumps(
+                value,
+                iterable_as_array=True,
+                default=lambda obj: default_calls.append(obj) or 'default'),
+            '[1, 2]')
+        self.assertEqual(default_calls, [])
+        self.assertEqual(
+            json.dumps(value, iterable_as_array=True, for_json=True),
+            '"custom value"')
 
     def test_for_json_encodes_list_within_object(self):
         self.assertRoundTrip(
