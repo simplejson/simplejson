@@ -16,13 +16,13 @@ import simplejson as json
 def main():
     if len(sys.argv) == 1:
         infile = sys.stdin
-        outfile = sys.stdout
+        outfile_name = None
     elif len(sys.argv) == 2:
         infile = open(sys.argv[1], 'rb')
-        outfile = sys.stdout
+        outfile_name = None
     elif len(sys.argv) == 3:
         infile = open(sys.argv[1], 'rb')
-        outfile = open(sys.argv[2], 'w')
+        outfile_name = sys.argv[2]
     else:
         raise SystemExit(sys.argv[0] + " [infile [outfile]]")
     with infile:
@@ -32,6 +32,10 @@ def main():
                             use_decimal=True)
         except ValueError:
             raise SystemExit(sys.exc_info()[1])
+    # Open the outfile only after the input has been read and parsed,
+    # so invalid input does not truncate an existing outfile and the
+    # outfile may be the same file as the infile.
+    outfile = sys.stdout if outfile_name is None else open(outfile_name, 'w')
     with outfile:
         json.dump(obj, outfile, sort_keys=True, indent='    ', use_decimal=True)
         outfile.write('\n')
