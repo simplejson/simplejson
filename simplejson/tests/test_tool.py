@@ -67,6 +67,45 @@ class TestTool(unittest.TestCase):
             self.runTool(data=self.data.encode()),
             self.expect.splitlines())
 
+    def test_invalid_infile_preserves_outfile(self):
+        # The outfile must not be truncated before the input parses.
+        infile, infile_name = open_temp_file()
+        outfile, outfile_name = open_temp_file()
+        try:
+            infile.write(b'not json')
+            infile.close()
+            outfile.write(b'previous contents')
+            outfile.close()
+            proc = subprocess.Popen(
+                [sys.executable, '-m', 'simplejson.tool',
+                 infile_name, outfile_name],
+                stdin=subprocess.PIPE, stderr=subprocess.PIPE,
+                stdout=subprocess.PIPE)
+            proc.communicate()
+            self.assertNotEqual(proc.returncode, 0)
+            with open(outfile_name, 'rb') as f:
+                self.assertEqual(f.read(), b'previous contents')
+        finally:
+            infile.close()
+            outfile.close()
+            os.unlink(infile_name)
+            os.unlink(outfile_name)
+
+    def test_infile_outfile_same_file(self):
+        infile, infile_name = open_temp_file()
+        try:
+            infile.write(b'{"b": 2, "a": 1}')
+            infile.close()
+            self.assertEqual(
+                self.runTool(args=[infile_name, infile_name]), [])
+            with open(infile_name, 'rb') as f:
+                self.assertEqual(
+                    f.read().decode('utf8').splitlines(),
+                    ['{', '    "a": 1,', '    "b": 2', '}'])
+        finally:
+            infile.close()
+            os.unlink(infile_name)
+
     def test_infile_stdout(self):
         infile, infile_name = open_temp_file()
         try:
