@@ -7,6 +7,11 @@ import simplejson as json
 from simplejson.compat import text_type, b
 
 class TestErrors(TestCase):
+    def test_mixed_line_endings(self):
+        with self.assertRaises(json.JSONDecodeError) as cm:
+            json.loads('[\r\n1,\r 2,\n 3,\r ?]')
+        self.assertEqual((cm.exception.lineno, cm.exception.colno), (5, 2))
+
     def test_string_keys_error(self):
         data = [{'a': 'A', 'b': (2, 4), 'c': 3.0, ('d',): 'D tuple'}]
         try:
