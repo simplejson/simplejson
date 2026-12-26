@@ -1,3 +1,4 @@
+from decimal import Decimal
 import unittest
 import simplejson as json
 
@@ -146,3 +147,34 @@ class TestForJson(unittest.TestCase):
                 json.dumps(value, for_json=True, default=lambda o: 'd'),
                 expected)
             self.assertEqual(calls, ['for_json', '_asdict'])
+
+    def test_decimal_subclass_for_json_in_list(self):
+        self.assertRoundTrip([AmountForJson('1.20')],
+                             [{'amount': '1.20', 'currency': 'EUR'}])
+
+    def test_decimal_subclass_for_json_in_dict(self):
+        self.assertRoundTrip({'total': AmountForJson('1.20')},
+                             {'total': {'amount': '1.20', 'currency': 'EUR'}})
+
+    def test_decimal_subclass_asdict_in_list(self):
+        self.assertRoundTrip([AmountAsDict('1.20')], [{'amount': '1.20'}])
+
+    def test_decimal_subclass_asdict_in_dict(self):
+        self.assertRoundTrip({'total': AmountAsDict('1.20')},
+                             {'total': {'amount': '1.20'}})
+
+    def test_decimal_subclass_fallback_without_hooks(self):
+        values = [AmountForJson('1.20'), {'total': AmountAsDict('1.20')}]
+        self.assertEqual(
+            json.dumps(values, for_json=False, namedtuple_as_object=False),
+            '[1.20, {"total": 1.20}]')
+
+
+class AmountForJson(Decimal):
+    def for_json(self):
+        return {'amount': str(self), 'currency': 'EUR'}
+
+
+class AmountAsDict(Decimal):
+    def _asdict(self):
+        return {'amount': str(self)}

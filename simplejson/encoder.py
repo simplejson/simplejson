@@ -552,6 +552,7 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
         if markers is not None:
             del markers[markerid]
 
+    # Only exact Decimal values bypass the hook dispatch in nested containers.
     def _iterencode_list(lst, _current_indent_level, _origin=None):
         # _origin is the object being encoded: lst itself, or under
         # iterable_as_array the iterable that produced the iterator lst.
@@ -602,7 +603,7 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
                         yield buf + _encode_int(value)
                     elif isinstance(value, float):
                         yield buf + _floatstr(value)
-                    elif _use_decimal and isinstance(value, Decimal):
+                    elif _use_decimal and type(value) is Decimal:
                         yield buf + _encode_decimal(value, _floatstr)
                     else:
                         yield buf
@@ -740,7 +741,7 @@ def _make_iterencode(markers, _default, _encoder, _indent, _floatstr,
                         yield _encode_int(value)
                     elif isinstance(value, float):
                         yield _floatstr(value)
-                    elif _use_decimal and isinstance(value, Decimal):
+                    elif _use_decimal and type(value) is Decimal:
                         yield _encode_decimal(value, _floatstr)
                     else:
                         for_json = _for_json and call_method(value, 'for_json')
