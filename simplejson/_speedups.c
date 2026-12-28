@@ -12,6 +12,7 @@
 #define JSON_InternFromString PyUnicode_InternFromString
 #define PyString_GET_SIZE PyUnicode_GET_LENGTH
 #define JSON_StringCheck PyUnicode_Check
+#define JSON_StringCheckExact PyUnicode_CheckExact
 #define PY2_UNUSED
 #if PY_VERSION_HEX >= 0x030C0000
 /* PyUnicode_READY was deprecated in 3.10 and is a no-op since 3.12
@@ -23,6 +24,7 @@
 #else /* PY_MAJOR_VERSION >= 3 */
 #define PY2_UNUSED UNUSED
 #define JSON_StringCheck(obj) (PyString_Check(obj) || PyUnicode_Check(obj))
+#define JSON_StringCheckExact(obj) (PyString_CheckExact(obj) || PyUnicode_CheckExact(obj))
 #define PyBytes_Check PyString_Check
 #define PyUnicode_READY(obj) 0
 #define PyUnicode_KIND(obj) (sizeof(Py_UNICODE))
@@ -3369,13 +3371,10 @@ encoder_encode_dict_key(PyEncoderObject *s, PyObject *key)
         return Py_None;  /* skipkeys */
     }
 
-    /* For string keys (PyUnicode on Py3, PyString on Py2),
-     * encoder_stringify_key returns Py_INCREF(key) — i.e. kstr IS key.
-     * For non-string keys it returns a freshly created string, so
-     * kstr != key.  Use this identity test to decide whether the
-     * key_memo cache applies: caching under a non-string original key
-     * would be write-only (the lookup uses kstr, not key). */
-    if (kstr == key) {
+    /* Only cache original, exact string keys. Subclasses can compare
+     * equal despite different spellings, so a cache hit could reuse
+     * the wrong JSON member name across dictionaries. */
+    if (kstr == key && JSON_StringCheckExact(key)) {
         int cached = json_PyDict_GetItemRef(s->key_memo, kstr, &encoded);
         if (cached < 0) {
             Py_DECREF(kstr);
