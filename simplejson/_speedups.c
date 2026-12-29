@@ -3512,12 +3512,18 @@ encoder_listencode_dict(PyEncoderObject *s, JSON_Accu *rval, PyObject *dct, Py_s
     int popped;
 
     {
-        Py_ssize_t dct_size = PyDict_Check(dct) ? PyDict_Size(dct)
-                                                : PyObject_Length(dct);
-        if (dct_size == 0)
+        int is_empty;
+        if (PyDict_CheckExact(dct)) {
+            is_empty = (PyDict_Size(dct) == 0);
+        }
+        else {
+            int is_true = PyObject_IsTrue(dct);
+            if (is_true < 0)
+                return -1;
+            is_empty = !is_true;
+        }
+        if (is_empty)
             return JSON_Accu_Accumulate(state, rval, state->JSON_empty_dict);
-        if (dct_size < 0)
-            return -1;
     }
 
     if (encoder_markers_push(s, dct, &ident))

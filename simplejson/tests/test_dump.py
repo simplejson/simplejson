@@ -339,6 +339,42 @@ class TestDictEncodingPaths(TestCase):
             json.dumps(d, sort_keys=True),
             '{"a": 1, "m": 13, "z": 26}')
 
+    def test_dict_subclass_custom_storage_and_truthiness(self):
+        """Dict subclasses with custom __len__/__bool__ match pure Python."""
+        class ProxyDict(dict):
+            def __init__(self, data):
+                self._data = data
+            def __len__(self):
+                return len(self._data)
+            def items(self):
+                return self._data.items()
+            def iteritems(self):
+                return self._data.items()
+
+        class FalseDict(dict):
+            def __bool__(self):
+                return False
+            __nonzero__ = __bool__
+
+        class TrueEmptyDict(dict):
+            def __bool__(self):
+                return True
+            __nonzero__ = __bool__
+            def items(self):
+                return [("k", 1)]
+            def iteritems(self):
+                return [("k", 1)]
+
+        self.assertEqual(
+            json.loads(json.dumps(ProxyDict({"a": 1, "b": 2}))),
+            {"a": 1, "b": 2})
+        self.assertEqual(
+            json.dumps(ProxyDict({"b": 2, "a": 1}), sort_keys=True),
+            '{"a": 1, "b": 2}')
+        self.assertEqual(json.dumps(ProxyDict({})), '{}')
+        self.assertEqual(json.dumps(FalseDict({"a": 1})), '{}')
+        self.assertEqual(json.dumps(TrueEmptyDict()), '{"k": 1}')
+
     def test_non_string_keys_fast_path(self):
         """Fast path with non-string keys that get stringified."""
         d = {1: "int", 2.5: "float", True: "bool", None: "none"}
