@@ -283,6 +283,17 @@ class TestFrozenDict(TestCase):
             json.dumps(data, sort_keys=True),
             '{"x": {"a": 1}, "y": {"b": 2}}')
 
+    def test_asdict_returns_frozendict(self):
+        class Point(tuple):
+            def _asdict(self):
+                return frozendict(x=self[0], y=self[1])  # noqa: F821
+        p = Point((1, 2))
+        self.assertEqual(json.dumps(p, sort_keys=True), '{"x": 1, "y": 2}')
+        self.assertEqual(json.dumps([p], sort_keys=True),
+                         '[{"x": 1, "y": 2}]')
+        self.assertEqual(json.dumps({'p': p}, sort_keys=True),
+                         '{"p": {"x": 1, "y": 2}}')
+
 
 class TestDictEncodingPaths(TestCase):
     """Verify that the PyDict_Next fast path (unsorted exact dict) and the
