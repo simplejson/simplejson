@@ -99,9 +99,6 @@ def py_make_scanner(context):
             # this would work for *some* negative string indices due
             # to the behavior of __getitem__ for strings. #98
             raise JSONDecodeError('Expecting value', string, idx)
-        # Save and restore so that a hook which re-enters this scanner
-        # doesn't clobber the outer call's state.
-        saved_last_open = last_open[0]
         last_open[0] = -1
         try:
             return _scan_once(string, idx)
@@ -109,7 +106,7 @@ def py_make_scanner(context):
             pos = last_open[0]
             if pos < 0 or not _is_recursion_limit(sys.exc_info()[1]):
                 raise
-            if string[pos] == '{':
+            if string[pos:pos + 1] == '{':
                 msg = ERR_RECURSION_OBJECT
             else:
                 msg = ERR_RECURSION_ARRAY
@@ -118,7 +115,6 @@ def py_make_scanner(context):
             exc.__suppress_context__ = True
             raise exc
         finally:
-            last_open[0] = saved_last_open
             memo.clear()
 
     return scan_once

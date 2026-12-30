@@ -2431,8 +2431,6 @@ scanner_call(PyObject *self, PyObject *args, PyObject *kwds)
     PyObject *rval = NULL;
     Py_ssize_t idx;
     Py_ssize_t next_idx = -1;
-    Py_ssize_t saved_recursion_idx;
-    const char *saved_recursion_msg;
     static char *kwlist[] = {"string", "idx", NULL};
     PyScannerObject *s;
 #if PY_VERSION_HEX < 0x030D0000
@@ -2459,10 +2457,6 @@ scanner_call(PyObject *self, PyObject *args, PyObject *kwds)
 
     Py_BEGIN_CRITICAL_SECTION(self);
 
-    /* Save and restore so that a hook which re-enters this scanner
-     * doesn't clobber the outer call's state. */
-    saved_recursion_idx = s->recursion_idx;
-    saved_recursion_msg = s->recursion_msg;
     s->recursion_idx = -1;
     if (PyUnicode_Check(pystr)) {
         rval = scan_once_unicode(s, pystr, idx, &next_idx);
@@ -2474,8 +2468,6 @@ scanner_call(PyObject *self, PyObject *args, PyObject *kwds)
 #endif /* PY_MAJOR_VERSION < 3 */
     if (rval == NULL)
         convert_recursion_error(get_speedups_state(s->module_ref), s, pystr);
-    s->recursion_idx = saved_recursion_idx;
-    s->recursion_msg = saved_recursion_msg;
     PyDict_Clear(s->memo);
 
     Py_END_CRITICAL_SECTION();
