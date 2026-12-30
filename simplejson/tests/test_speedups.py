@@ -52,7 +52,8 @@ class TestEncode(TestCase):
                 None, lambda obj: str(obj),
                 bad_encoder1, None, ': ', ', ',
                 False, False, False, {}, False, False, False,
-                None, None, 'utf-8', False, False, decimal.Decimal, False)
+                None, None, 'utf-8', False, False, decimal.Decimal, False,
+                True)  # coerce_keys
         self.assertRaises(TypeError, enc, 'spam', 4)
         self.assertRaises(TypeError, enc, {'spam': 42}, 4)
 
@@ -62,7 +63,8 @@ class TestEncode(TestCase):
                 None, lambda obj: str(obj),
                 bad_encoder2, None, ': ', ', ',
                 False, False, False, {}, False, False, False,
-                None, None, 'utf-8', False, False, decimal.Decimal, False)
+                None, None, 'utf-8', False, False, decimal.Decimal, False,
+                True)  # coerce_keys
         self.assertRaises(ZeroDivisionError, enc, 'spam', 4)
 
     @skip_if_speedups_missing
@@ -74,7 +76,8 @@ class TestEncode(TestCase):
                 markers, lambda obj: str(obj),
                 encoder.encode_basestring_ascii, None, ': ', ', ',
                 False, False, False, {}, False, False, False,
-                None, None, 'utf-8', False, False, decimal.Decimal, False)
+                None, None, 'utf-8', False, False, decimal.Decimal, False,
+                True)  # coerce_keys
 
     @skip_if_speedups_missing
     def test_bad_bool_args(self):

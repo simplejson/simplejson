@@ -257,6 +257,7 @@ class TestIterable(unittest.TestCase):
             ', ', ': ', False, False, True, {}, False, False,
             False, None, None, 'utf-8', False, False,
             decimal.Decimal, True,  # iterable_as_array=True
+            True,  # coerce_keys
         )
         for exc_type in (MemoryError, RuntimeError):
             with self.assertRaises(exc_type):

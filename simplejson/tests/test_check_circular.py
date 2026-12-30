@@ -30,7 +30,8 @@ def make_encoders(markers, item_sort_key=None):
         c_encode = encoder.c_make_encoder(
             markers, default, encoder.encode_basestring_ascii, None,
             ': ', ', ', False, False, True, {}, False, True, True,
-            None, item_sort_key, 'utf-8', True, False, decimal.Decimal, True)
+            None, item_sort_key, 'utf-8', True, False, decimal.Decimal, True,
+            True)  # coerce_keys
         encoders.append(('c', lambda o: ''.join(c_encode(o, 0))))
     return encoders
 
