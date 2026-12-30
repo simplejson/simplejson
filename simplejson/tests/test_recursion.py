@@ -1,5 +1,6 @@
 import pickle
-from unittest import TestCase
+import sys
+from unittest import TestCase, skipIf
 
 import simplejson as json
 from simplejson import JSONDecodeError, JSONDecodeRecursionError
@@ -12,6 +13,12 @@ except NameError:  # Python 2
 # Deep enough to exceed the recursion limit of every supported interpreter
 # for both the C and pure-Python scanners.
 DEEP = 10 ** 6
+
+# Pyodide's JavaScript stack overflows before the interpreter's recursion
+# limit is reached, which is a fatal error rather than a RecursionError.
+skip_if_emscripten = skipIf(
+    sys.platform == 'emscripten',
+    'Pyodide cannot recover from unbounded recursion')
 
 class JSONTestObject:
     pass
@@ -93,24 +100,29 @@ class TestDecodeRecursion(TestCase):
         self.assertTrue(e.msg.startswith('Maximum recursion depth exceeded'))
         return e
 
+    @skip_if_emscripten
     def test_deep_array(self):
         e = self.assertTooDeep('[' * DEEP, '[')
         self.assertTrue('JSON array' in e.msg)
 
+    @skip_if_emscripten
     def test_deep_object(self):
         e = self.assertTooDeep('{"a":' * DEEP, '{')
         self.assertTrue('JSON object' in e.msg)
 
+    @skip_if_emscripten
     def test_deep_mixed(self):
         doc = ' [ {"x": ' * DEEP
         with self.assertRaises(JSONDecodeRecursionError) as cm:
             json.loads(doc)
         self.assertTrue(doc[cm.exception.pos] in '[{')
 
+    @skip_if_emscripten
     def test_deep_bytes(self):
         with self.assertRaises(JSONDecodeRecursionError):
             json.loads(b'[' * DEEP)
 
+    @skip_if_emscripten
     def test_caught_as_json_decode_error(self):
         # The point of #270: `except JSONDecodeError` is enough.
         try:
@@ -120,6 +132,7 @@ class TestDecodeRecursion(TestCase):
         else:
             self.fail('expected JSONDecodeError')
 
+    @skip_if_emscripten
     def test_caught_as_recursion_error(self):
         # Code that already handled RecursionError keeps working.
         try:
@@ -129,6 +142,7 @@ class TestDecodeRecursion(TestCase):
         else:
             self.fail('expected RecursionError')
 
+    @skip_if_emscripten
     def test_decoder_usable_after_failure(self):
         decoder = json.JSONDecoder()
         self.assertRaises(JSONDecodeRecursionError, decoder.decode, '[' * DEEP)
