@@ -121,7 +121,8 @@ from __future__ import absolute_import
 __version__ = '4.3.0'
 __all__ = [
     'dump', 'dumps', 'load', 'loads',
-    'JSONDecoder', 'JSONDecodeError', 'JSONEncoder',
+    'JSONDecoder', 'JSONDecodeError', 'JSONDecodeRecursionError',
+    'JSONEncoder',
     'OrderedDict', 'simple_first', 'RawJSON'
 ]
 
@@ -129,7 +130,7 @@ __author__ = 'Bob Ippolito <bob@redivi.com>'
 
 from decimal import Decimal
 
-from .errors import JSONDecodeError
+from .errors import JSONDecodeError, JSONDecodeRecursionError
 from .raw_json import RawJSON
 from .decoder import JSONDecoder
 from .encoder import JSONEncoder, JSONEncoderForHTML

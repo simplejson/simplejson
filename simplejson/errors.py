@@ -1,6 +1,11 @@
 """Error classes used by simplejson
 """
-__all__ = ['JSONDecodeError']
+__all__ = ['JSONDecodeError', 'JSONDecodeRecursionError']
+
+try:
+    _RecursionError = RecursionError
+except NameError:  # Python 2
+    _RecursionError = RuntimeError
 
 
 def linecol(doc, pos):
@@ -51,3 +56,14 @@ class JSONDecodeError(ValueError):
 
     def __reduce__(self):
         return self.__class__, (self.msg, self.doc, self.pos, self.end)
+
+
+class JSONDecodeRecursionError(JSONDecodeError, _RecursionError):
+    """Subclass of :exc:`JSONDecodeError` and :exc:`RecursionError`
+    (:exc:`RuntimeError` on Python 2) raised when a JSON document is
+    nested too deeply to decode within the interpreter's recursion limit.
+
+    ``pos`` is the index of the ``[`` or ``{`` that could not be entered.
+    """
+    # Note that this exception is used from _speedups
+    pass
