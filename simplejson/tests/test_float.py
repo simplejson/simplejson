@@ -216,15 +216,21 @@ class TestFloatSubclassComparison(TestCase):
             self.assertEqual(json.dumps(ConvertsToNonfinite(1.5),
                                         allow_nan=True), text)
 
-    def test_nonfinite_deny_message_ignores_custom_repr(self):
-        class RaisingReprFloat(float):
-            def __repr__(self):
-                raise RuntimeError('custom repr called')
+    def test_nonfinite_conversion_result_deny_message(self):
+        # The error names the converted value, not the finite original.
+        for result, text in ((NaN, 'nan'), (PosInf, 'inf'),
+                             (NegInf, '-inf')):
+            class ConvertsToNonfinite(float):
+                def __float__(self, result=result):
+                    return result
 
-        for value, text in ((NaN, 'nan'), (PosInf, 'inf'), (NegInf, '-inf')):
+                def __repr__(self):
+                    raise AssertionError('custom repr called')
+
             for wrap in self.wrappers:
                 try:
-                    json.dumps(wrap(RaisingReprFloat(value)), allow_nan=False)
+                    json.dumps(wrap(ConvertsToNonfinite(1.5)),
+                               allow_nan=False)
                 except ValueError:
                     e = sys.exc_info()[1]
                     self.assertEqual(
@@ -232,4 +238,4 @@ class TestFloatSubclassComparison(TestCase):
                         'Out of range float values are not JSON compliant: ' +
                         text)
                 else:
-                    self.fail('Unexpected success encoding %r' % (value,))
+                    self.fail('Unexpected success encoding %r' % (result,))

@@ -391,28 +391,26 @@ class JSONEncoder(object):
             # and/or platform-specific, so do tests which don't depend on
             # the internals.
 
-            if type(o) is not float:
-                # Classify by the underlying float value, as the C encoder
-                # does, without calling comparison hooks on the subclass.
-                value = float.__float__(o)
-                if value != value or value == _inf or value == _neginf:
-                    o = value
-                else:
-                    # See #118, do not trust custom str/repr. A custom
-                    # __float__ is honored for finite values, but its result
-                    # is classified again below so it can not produce
-                    # invalid JSON.
-                    o = float(o)
-                    if type(o) is not float:
-                        o = float.__float__(o)
-            if o != o:
+            # Classify by the underlying float value, as the C encoder does,
+            # without calling comparison hooks on a subclass. A non-finite
+            # value is named by repr(o) in the allow_nan=False error, on both
+            # paths (#403).
+            value = o if type(o) is float else float.__float__(o)
+            if value == value and value != _inf and value != _neginf:
+                if type(o) is float:
+                    return _repr(o)
+                # See #118, do not trust custom str/repr. A custom __float__
+                # is honored for finite values, but its result is classified
+                # again so it can not produce invalid JSON.
+                o = value = float.__float__(float(o))
+                if value == value and value != _inf and value != _neginf:
+                    return _repr(value)
+            if value != value:
                 text = 'NaN'
-            elif o == _inf:
+            elif value == _inf:
                 text = 'Infinity'
-            elif o == _neginf:
-                text = '-Infinity'
             else:
-                return _repr(o)
+                text = '-Infinity'
 
             if ignore_nan:
                 text = 'null'

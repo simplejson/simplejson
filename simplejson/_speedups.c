@@ -2951,8 +2951,9 @@ encoder_encode_float(PyEncoderObject *s, PyObject *obj)
         }
         i = PyFloat_AS_DOUBLE(tmp);
         if (!Py_IS_FINITE(i)) {
+            res = encoder_encode_nonfinite(s, tmp, i > 0 ? 1 : (i < 0 ? -1 : 0));
             Py_DECREF(tmp);
-            return encoder_encode_nonfinite(s, i > 0 ? 1 : (i < 0 ? -1 : 0));
+            return res;
         }
         if (!PyFloat_CheckExact(tmp)) {
             /* Python 2 float() may return a subclass from __float__ */
