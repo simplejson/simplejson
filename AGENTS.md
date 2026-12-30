@@ -127,10 +127,18 @@ time writing one.
 CPython 3.14 debug has non-trivial per-call refcount drift from
 specializer inline caches settling in — up to ~272 refs over 2000
 iterations of `simplejson.dumps(...)` with no real leak.
-`TestRefcountLeaks` in `test_speedups.py` uses a **two-phase**
-measurement: warmup + first 2000 iters absorb the noise, second
-2000 iters should show <10 refs. **Assert on phase 2 only.**
-Asserting on the total delta will flake.
+`TestRefcountLeaks` in `test_speedups.py` runs warmup plus a
+burn-in phase of 2000 iters that absorbs the noise, then measures
+further 2000-iter phases. **Never assert on the total delta**; it
+will flake.
+
+On the free-threaded debug build, noise is not always front-loaded.
+After `test_free_threading` runs its worker threads, the refcount
+total keeps drifting for a few thousand calls and can add a one-off
+step of 100+ refs after burn-in (seen in CI as `phase2=147`). So the
+check passes as soon as one measured phase stays under the threshold
+and fails only if every one of `MAX_PHASES` phases exceeds it. A real
+leak grows in every phase; a step shows up once.
 
 ## Python 3.14 release has `-Wunreachable-code` in its default CFLAGS
 
