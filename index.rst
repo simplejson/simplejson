@@ -327,7 +327,7 @@ Basic Usage
 .. function:: load(fp, encoding='utf-8', cls=None, object_hook=None, \
                    parse_float=None, parse_int=None, \
                    parse_constant=None, object_pairs_hook=None, \
-                   use_decimal=None, allow_nan=False, **kw)
+                   use_decimal=False, allow_nan=False, array_hook=None, **kw)
 
    Deserialize *fp* (a ``.read()``-supporting file-like object containing a JSON
    document) to a Python object using this
@@ -370,7 +370,7 @@ Basic Usage
 .. function:: loads(s, encoding='utf-8', cls=None, object_hook=None, \
                     parse_float=None, parse_int=None, \
                     parse_constant=None, object_pairs_hook=None, \
-                    use_decimal=None, allow_nan=False, **kw)
+                    use_decimal=False, allow_nan=False, array_hook=None, **kw)
 
     Deserialize *s* (a :class:`str` or :class:`unicode` instance containing a JSON
     document) to a Python object. :exc:`JSONDecodeError` will be
@@ -404,6 +404,21 @@ Basic Usage
     rely on the order that the key and value pairs are decoded (for example,
     :class:`collections.OrderedDict` will remember the order of insertion). If
     *object_hook* is also defined, the *object_pairs_hook* takes priority.
+
+    *array_hook*, if specified, is called with a :class:`list` for each
+    JSON array, including empty arrays. Its return value replaces that list.
+    Nested arrays are processed from the inside out, so a hook on a
+    containing array or object sees the converted values. For example::
+
+        >>> import simplejson as json
+        >>> json.loads('[[1, 2], [], [3]]', array_hook=tuple)
+        ((1, 2), (), (3,))
+        >>> json.loads('{"values": [1, 2]}', array_hook=tuple,
+        ...            object_hook=lambda obj: obj['values'])
+        (1, 2)
+
+    .. versionadded:: 4.0.0
+        The *array_hook* parameter.
 
     *parse_float*, if specified, will be called with the string of every JSON
     float to be decoded.  By default, this is equivalent to ``float(num_str)``.
@@ -462,8 +477,8 @@ Encoders and decoders
 ---------------------
 
 .. class:: JSONDecoder(encoding='utf-8', object_hook=None, parse_float=None, \
-                       parse_int=None, parse_constant=None, \
-                       object_pairs_hook=None, strict=True, allow_nan=False)
+                       parse_int=None, parse_constant=None, strict=True, \
+                       object_pairs_hook=None, allow_nan=False, array_hook=None)
 
    Simple JSON decoder.
 
@@ -514,6 +529,9 @@ Encoders and decoders
    rely on the order that the key and value pairs are decoded (for example,
    :class:`collections.OrderedDict` will remember the order of insertion). If
    *object_hook* is also defined, the *object_pairs_hook* takes priority.
+
+   *array_hook* is called with each decoded array as a :class:`list`.
+   Its return value replaces the list. See :func:`loads` for examples.
 
    *parse_float*, if specified, will be called with the string of every JSON
    float to be decoded.  By default, this is equivalent to ``float(num_str)``.
