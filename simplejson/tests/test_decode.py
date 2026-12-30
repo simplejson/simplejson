@@ -170,6 +170,20 @@ class TestDecode(TestCase):
         self.assertEqual(cls(encoding='latin1').decode(data), u'\xe2\x82\xac')
         self.assertEqual(cls(encoding=None).decode(data), u'\u20ac')
 
+    def test_bytes_decode_detects_encoding(self):
+        # Like the standard library, bytes input without an explicit
+        # encoding is detected as UTF-8, UTF-16 or UTF-32.
+        cls = json.decoder.JSONDecoder
+        for encoding in ('utf-8', 'utf-8-sig', 'utf-16', 'utf-16-le',
+                         'utf-16-be', 'utf-32', 'utf-32-le', 'utf-32-be'):
+            data = '{"a": 1}'.encode(encoding)
+            self.assertEqual(cls().decode(data), {'a': 1}, encoding)
+            self.assertEqual(json.loads(data), {'a': 1}, encoding)
+        # An explicit encoding is still honored as-is.
+        data = '{"a": 1}'.encode('utf-16')
+        self.assertRaises(UnicodeDecodeError, cls(encoding='utf-8').decode, data)
+        self.assertEqual(cls(encoding='utf-16').decode(data), {'a': 1})
+
     def test_bounds_checking(self):
         # https://github.com/simplejson/simplejson/issues/98
         j = json.decoder.JSONDecoder()
