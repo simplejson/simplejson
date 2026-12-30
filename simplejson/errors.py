@@ -5,11 +5,12 @@ __all__ = ['JSONDecodeError']
 
 def linecol(doc, pos):
     lineno = doc.count('\n', 0, pos) + 1
-    if lineno == 1:
-        colno = pos + 1
-    else:
-        colno = pos - doc.rindex('\n', 0, pos)
-    return lineno, colno
+    last_break = doc.rfind('\n', 0, pos)
+    if '\r' in doc:
+        # Count bare carriage returns, treating CRLF as one line break.
+        lineno += doc.count('\r', 0, pos) - doc.count('\r\n', 0, pos)
+        last_break = max(last_break, doc.rfind('\r', 0, pos))
+    return lineno, pos - last_break
 
 
 def errmsg(msg, doc, pos, end=None):
