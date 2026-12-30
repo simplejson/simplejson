@@ -259,6 +259,9 @@ class JSONEncoder(object):
         If *iterable_as_array* is true (default: ``False``),
         any object not in the above table that implements ``__iter__()``
         will be encoded as a JSON array.
+        When ``for_json=True``, an object's ``for_json()`` method takes
+        precedence over this option. Otherwise, iterable objects are handled
+        here and are not passed to ``default``.
 
         If bigint_as_string is true (not the default), ints 2**53 and higher
         or lower than -2**53 will be encoded as strings. This is to avoid the

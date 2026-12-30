@@ -281,6 +281,29 @@ Basic Usage
     any object not in the above table that implements ``__iter__()``
     will be encoded as a JSON array.
 
+    When *iterable_as_array* is true, iterable objects are handled as arrays
+    and are not passed to *default*. For a user-defined iterable that should
+    have a custom representation, implement ``for_json()`` and enable
+    *for_json*. For example::
+
+        class FileReference:
+            def __iter__(self):
+                return iter(("file.csv",))
+
+            def for_json(self):
+                return "file.csv"
+
+        value = FileReference()
+        json.dumps(value, iterable_as_array=True)
+        # '["file.csv"]'
+        json.dumps(value, iterable_as_array=True, for_json=True)
+        # '"file.csv"'
+
+    Third-party iterable types without a ``for_json()`` method are encoded as
+    arrays when *iterable_as_array* is enabled, and *default* cannot override
+    that behavior. Wrap such a value in a user-defined type with ``for_json()``,
+    or disable *iterable_as_array* to use *default* for it.
+
     .. versionchanged:: 3.8.0
         *iterable_as_array* is new in 3.8.0.
 
