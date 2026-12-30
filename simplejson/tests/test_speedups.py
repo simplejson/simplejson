@@ -155,18 +155,31 @@ class TestRefcountLeaks(TestCase):
 
     ITER = 2000
     WARMUP = 200
+    # Measured phases after the burn-in phase. A clean run stops after
+    # the first one; the rest are only used when it looks noisy.
+    MAX_PHASES = 4
+    # Measured deltas are 1-24 on CPython 3.14 debug when clean. 100 is
+    # a generous ceiling that still catches any leak producing more
+    # than ~0.05 refs/call.
+    THRESHOLD = 100
 
     def _assert_no_leak(self, func):
-        """Run `func` in two measurement phases and verify the second
-        phase's refcount delta stays near zero.
+        """Run `func` in repeated measurement phases and verify that
+        the refcount total stops growing.
 
         A real per-call leak (1 ref per call) grows linearly with the
-        iteration count, so both phase1 and phase2 would be ~ITER. But
+        iteration count, so every phase would be ~ITER. But
         front-loaded noise -- specializer inline caches, dict resize,
-        gc generation bumps, etc. -- shows up entirely in phase1 and
-        leaves phase2 near zero. Asserting on phase2 only is thus both
-        more sensitive (catches smaller linear leaks) and more robust
-        (no false positives from CPython internals).
+        gc generation bumps, etc. -- shows up in the first (burn-in)
+        phase and is ignored.
+
+        Noise is not always front-loaded, though. On free-threaded
+        builds, refcount and memory bookkeeping left behind by threads
+        from earlier tests (test_free_threading) is settled lazily and
+        can add a one-off step of 100+ refs after the burn-in phase.
+        A leak shows up in every phase while a step shows up once, so
+        the check passes as soon as one measured phase stays under
+        THRESHOLD and fails only when all MAX_PHASES of them exceed it.
         """
         import gc
         # Stabilize caches, specializer, intern pools, etc.
@@ -174,27 +187,27 @@ class TestRefcountLeaks(TestCase):
             func()
             gc.collect()
 
-        # Collect every iteration so cyclic garbage doesn't accumulate
-        # across GC generations and cause noisy refcount deltas.
-        start = sys.gettotalrefcount()
-        for _ in range(self.ITER):
-            func()
-            gc.collect()
-        mid = sys.gettotalrefcount()
-        for _ in range(self.ITER):
-            func()
-            gc.collect()
-        end = sys.gettotalrefcount()
+        def measure():
+            # Collect every iteration so cyclic garbage doesn't
+            # accumulate across GC generations and cause noisy
+            # refcount deltas.
+            start = sys.gettotalrefcount()
+            for _ in range(self.ITER):
+                func()
+                gc.collect()
+            return sys.gettotalrefcount() - start
 
-        phase1 = mid - start
-        phase2 = end - mid
-        msg = ("phase1=%d, phase2=%d, iterations=%d. A real per-call "
-               "leak would make phase2 grow linearly with iterations."
-               % (phase1, phase2, self.ITER))
-        # phase2 observed as 1-24 on CPython 3.14 debug when clean;
-        # 100 is a generous ceiling that still catches any leak
-        # producing more than ~0.05 refs/call.
-        self.assertLess(abs(phase2), 100, msg)
+        burn_in = measure()
+        phases = []
+        for _ in range(self.MAX_PHASES):
+            phases.append(measure())
+            if abs(phases[-1]) < self.THRESHOLD:
+                return
+        self.fail(
+            "burn-in=%d, phases=%r, iterations=%d per phase. Every "
+            "phase grew by at least %d refs, which looks like a real "
+            "per-call leak rather than a one-off step."
+            % (burn_in, phases, self.ITER, self.THRESHOLD))
 
     @skip_if_speedups_missing
     def test_dumps_no_leak(self):
