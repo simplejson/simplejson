@@ -40,6 +40,36 @@ BACKSLASH = {
 
 DEFAULT_ENCODING = "utf-8"
 
+def _detect_encoding(b):
+    """Detect the encoding of a JSON document in bytes.
+
+    Mirrors ``json.detect_encoding`` in the standard library: UTF-32 and
+    UTF-16 are recognized by their byte order marks or by the pattern of
+    null bytes, a UTF-8 BOM selects utf-8-sig, and anything else is
+    assumed to be UTF-8.
+    """
+    if b.startswith((b'\x00\x00\xfe\xff', b'\xff\xfe\x00\x00')):
+        return 'utf-32'
+    if b.startswith((b'\xfe\xff', b'\xff\xfe')):
+        return 'utf-16'
+    if b.startswith(b'\xef\xbb\xbf'):
+        return 'utf-8-sig'
+    if len(b) >= 4:
+        if not b[0]:
+            # 00 00 -- -- - utf-32-be
+            # 00 XX -- -- - utf-16-be
+            return 'utf-16-be' if b[1] else 'utf-32-be'
+        if not b[1]:
+            # XX 00 00 00 - utf-32-le
+            # XX 00 XX -- - utf-16-le
+            return 'utf-16-le' if b[2] or b[3] else 'utf-32-le'
+    elif len(b) == 2:
+        if not b[0]:
+            return 'utf-16-be'
+        if not b[1]:
+            return 'utf-16-le'
+    return DEFAULT_ENCODING
+
 if hasattr(sys, 'get_int_max_str_digits'):
     bounded_int = int
 else:
@@ -376,6 +406,7 @@ class JSONDecoder(object):
         ``False`` then control characters will be allowed in strings.
 
         """
+        self._detect_encoding = encoding is None
         if encoding is None:
             encoding = DEFAULT_ENCODING
         self.encoding = encoding
@@ -400,7 +431,10 @@ class JSONDecoder(object):
 
         """
         if _PY3 and isinstance(s, bytes):
-            s = str(s, self.encoding)
+            encoding = self.encoding
+            if self._detect_encoding and encoding == DEFAULT_ENCODING:
+                encoding = _detect_encoding(s)
+            s = str(s, encoding)
         obj, end = self.raw_decode(s)
         end = _w(s, end).end()
         if end != len(s):
