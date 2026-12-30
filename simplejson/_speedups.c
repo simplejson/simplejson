@@ -2617,8 +2617,7 @@ encoder_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
     PyObject *item_separator, *sort_keys, *skipkeys, *allow_nan, *key_memo;
     PyObject *use_decimal, *namedtuple_as_object, *tuple_as_array, *iterable_as_array;
     PyObject *int_as_string_bitcount, *item_sort_key, *encoding, *for_json;
-    PyObject *ignore_nan, *Decimal;
-    PyObject *coerce_keys = Py_True;
+    PyObject *ignore_nan, *Decimal, *coerce_keys;
     int is_true;
 
     /* Build the format string from per-argument pieces so that each "O"
@@ -2647,7 +2646,7 @@ encoder_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
         "O"  /* ignore_nan */
         "O"  /* Decimal */
         "O"  /* iterable_as_array */
-        "|O" /* coerce_keys */
+        "O"  /* coerce_keys */
         ":make_encoder";
 
     if (!PyArg_ParseTupleAndKeywords(args, kwds, fmt, kwlist,

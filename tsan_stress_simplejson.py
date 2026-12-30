@@ -169,6 +169,7 @@ def _make_shared_encoder():
         False,                              # ignore_nan
         decimal.Decimal,                    # Decimal
         False,                              # iterable_as_array
+        True,                               # coerce_keys
     )
 
 
