@@ -757,9 +757,9 @@ Encoders and decoders
             for chunk in JSONEncoder().iterencode(bigobject):
                 mysocket.write(chunk)
 
-      With the C extension enabled, this method buffers the complete encoded
-      output before returning. This also applies when *indent* is set;
-      receiving chunks does not mean the input is processed incrementally.
+      Returning chunks does not guarantee incremental processing.
+      The C encoder currently buffers the entire output before returning,
+      even when *indent* is set. This implementation detail may change.
 
       Note that :meth:`encode` has much better performance than
       :meth:`iterencode`.
