@@ -10,12 +10,18 @@ Usage::
     Expecting property name: line 1 column 2 (char 2)
 
 """
+import os
 import sys
 import simplejson as json
 
 def main():
     if len(sys.argv) == 1:
         infile = sys.stdin
+        # Decode redirected input like a named file unless the caller
+        # explicitly configured the standard stream encoding.
+        if (not os.environ.get('PYTHONIOENCODING') and
+                hasattr(infile, 'buffer') and not infile.isatty()):
+            infile = infile.buffer
         outfile = sys.stdout
     elif len(sys.argv) == 2:
         infile = open(sys.argv[1], 'rb')

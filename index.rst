@@ -985,7 +985,10 @@ Command line options
           }
       ]
 
-   If *infile* is not specified, read from :attr:`sys.stdin`.
+   If *infile* is not specified, read from :attr:`sys.stdin`. Redirected
+   input defaults to UTF-8. On Python 3, set ``PYTHONIOENCODING`` to read
+   a different encoding, for example ``PYTHONIOENCODING=latin-1``.
+   Interactive input uses the terminal's encoding.
 
 .. cmdoption:: outfile
 
