@@ -124,6 +124,15 @@ class TestDecode(TestCase):
                                     object_hook=lambda x: None),
                          OrderedDict(p))
 
+    def test_duplicate_keys_with_hooks(self):
+        s = '{"x": 1, "x": 2, "y": {}}'
+        self.assertEqual(json.loads(s), {'x': 2, 'y': {}})
+        self.assertEqual(json.loads(s, object_hook=lambda d: [d]),
+                         [{'x': 2, 'y': [{}]}])
+        self.assertEqual(json.loads(s, object_hook=lambda d: None,
+                                    object_pairs_hook=list),
+                         [('x', 1), ('x', 2), ('y', [])])
+
     def check_keys_reuse(self, source, loads):
         rval = loads(source)
         (a, b), (c, d) = sorted(rval[0]), sorted(rval[1])

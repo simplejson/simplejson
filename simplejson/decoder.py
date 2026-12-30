@@ -153,7 +153,7 @@ def JSONObject(state, encoding, strict, scan_once, object_hook,
     if memo is None:
         memo = {}
     memo_get = memo.setdefault
-    pairs = []
+    result = {} if object_pairs_hook is None else []
     # Use a slice to prevent IndexError from being raised, the following
     # check will raise a more specific ValueError if the string is empty
     nextchar = s[end:end + 1]
@@ -165,12 +165,10 @@ def JSONObject(state, encoding, strict, scan_once, object_hook,
         # Trivial empty object
         if nextchar == '}':
             if object_pairs_hook is not None:
-                result = object_pairs_hook(pairs)
-                return result, end + 1
-            pairs = {}
-            if object_hook is not None:
-                pairs = object_hook(pairs)
-            return pairs, end + 1
+                result = object_pairs_hook(result)
+            elif object_hook is not None:
+                result = object_hook(result)
+            return result, end + 1
         elif nextchar != '"':
             raise JSONDecodeError(
                 "Expecting property name enclosed in double quotes or '}'",
@@ -198,7 +196,10 @@ def JSONObject(state, encoding, strict, scan_once, object_hook,
             pass
 
         value, end = scan_once(s, end)
-        pairs.append((key, value))
+        if object_pairs_hook is None:
+            result[key] = value
+        else:
+            result.append((key, value))
 
         try:
             nextchar = s[end]
@@ -237,12 +238,10 @@ def JSONObject(state, encoding, strict, scan_once, object_hook,
                 s, end - 1)
 
     if object_pairs_hook is not None:
-        result = object_pairs_hook(pairs)
-        return result, end
-    pairs = dict(pairs)
-    if object_hook is not None:
-        pairs = object_hook(pairs)
-    return pairs, end
+        result = object_pairs_hook(result)
+    elif object_hook is not None:
+        result = object_hook(result)
+    return result, end
 
 def JSONArray(state, scan_once, array_hook=None,
               _w=WHITESPACE.match, _ws=WHITESPACE_STR):
