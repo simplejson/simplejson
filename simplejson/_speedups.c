@@ -576,6 +576,20 @@ is_raw_json(_speedups_state *state, PyObject *obj)
     return r;
 }
 
+/* Exact built-ins and the interned constants can never be RawJSON
+ * instances. Subclasses and other objects still go through isinstance,
+ * which honours a replaced or mocked __class__ like the Python encoder. */
+static int
+maybe_raw_json(_speedups_state *state, PyObject *obj)
+{
+    if (obj == Py_None || obj == Py_True || obj == Py_False ||
+            PyInt_CheckExact(obj) || PyLong_CheckExact(obj) ||
+            PyFloat_CheckExact(obj) || PyList_CheckExact(obj) ||
+            PyTuple_CheckExact(obj) || PyDict_CheckExact(obj))
+        return 0;
+    return is_raw_json(state, obj);
+}
+
 #if PY_VERSION_HEX >= 0x030E0000
 /* ---- PyUnicodeWriter-backed JSON_Accu (Python 3.14+) ---- */
 
@@ -3195,16 +3209,35 @@ encoder_steal_encode(PyEncoderObject *s, JSON_Accu *rval,
     return rv;
 }
 
+/* Emit a RawJSON value's encoded_json string verbatim.
+ * encoded_json must be a string; otherwise raise TypeError rather than
+ * passing a non-string into JSON_Accu_Accumulate. */
+static int
+encoder_encode_raw_json(PyEncoderObject *s, JSON_Accu *rval, PyObject *obj)
+{
+    _speedups_state *state = get_speedups_state(s->module_ref);
+    PyObject *encoded = PyObject_GetAttr(obj, state->JSON_attr_encoded_json);
+    if (encoded == NULL)
+        return -1;
+    if (!JSON_StringCheck(encoded)) {
+        PyErr_Format(PyExc_TypeError,
+                     "encoded_json must be a string, not %.80s",
+                     json_type_name(encoded));
+        Py_DECREF(encoded);
+        return -1;
+    }
+    return _steal_accumulate(state, rval, encoded);
+}
+
 /* Fallback encoder path used when obj is not one of the directly-
- * supported JSON types (const, string, int, float, list, dict,
+ * supported JSON types (const, string, RawJSON, int, float, list, dict,
  * Decimal, etc.) and is not a _asdict / for_json candidate. Handles
- * three sub-cases in order:
- *   1. RawJSON — emit the already-encoded string verbatim.
- *   2. iterable_as_array — treat any iterable object as a JSON array.
+ * two sub-cases in order:
+ *   1. iterable_as_array — treat any iterable object as a JSON array.
  *      obj itself (not its iterator, which may be fresh on every
  *      visit) is the circular-reference marker, and the recursion
  *      depth is tracked.
- *   3. default(obj) — call the user-supplied default hook and recurse
+ *   2. default(obj) — call the user-supplied default hook and recurse
  *      on its result, with circular-reference tracking via markers.
  * Returns 0 on success, -1 on error. */
 static int
@@ -3214,18 +3247,7 @@ encoder_listencode_default(PyEncoderObject *s, JSON_Accu *rval,
     _speedups_state *state = get_speedups_state(s->module_ref);
     PyObject *ident = NULL;
     PyObject *newobj;
-    int raw;
     int rv;
-
-    raw = is_raw_json(state, obj);
-    if (raw < 0)
-        return -1;
-    if (raw) {
-        PyObject *encoded = PyObject_GetAttr(obj, state->JSON_attr_encoded_json);
-        if (encoded == NULL)
-            return -1;
-        return _steal_accumulate(state, rval, encoded);
-    }
 
     if (s->iterable_as_array) {
         /* Reject a revisited iterable before its __iter__ runs again;
@@ -3297,6 +3319,7 @@ encoder_listencode_obj(PyEncoderObject *s, JSON_Accu *rval, PyObject *obj, Py_ss
     _speedups_state *state = get_speedups_state(s->module_ref);
     PyObject *newobj;
     int rv = -1;
+    int raw;
     /* Check strings first — they are the most common JSON value type. */
     if ((PyBytes_Check(obj) && s->encoding != Py_None) ||
         PyUnicode_Check(obj))
@@ -3304,6 +3327,14 @@ encoder_listencode_obj(PyEncoderObject *s, JSON_Accu *rval, PyObject *obj, Py_ss
         PyObject *encoded = encoder_encode_string(s, obj);
         if (encoded != NULL)
             rv = _steal_accumulate(state, rval, encoded);
+    }
+    /* Match the pure-Python encoder: RawJSON wins over for_json(),
+     * _asdict(), int/float, containers, and Decimal. */
+    else if ((raw = maybe_raw_json(state, obj)) < 0) {
+        return -1;
+    }
+    else if (raw) {
+        rv = encoder_encode_raw_json(s, rval, obj);
     }
     else if (obj == Py_None || obj == Py_True || obj == Py_False) {
         PyObject *cstr = _encoded_const(state, obj);
