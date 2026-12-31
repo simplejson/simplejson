@@ -404,6 +404,20 @@ class TestDictEncodingPaths(TestCase):
         result = json.loads(json.dumps(items))
         self.assertEqual(result, items)
 
+    def test_key_memo_preserves_string_subclass_spelling(self):
+        class Header(str):
+            def __hash__(self):
+                return hash(self.lower())
+
+            def __eq__(self, other):
+                return self.lower() == other.lower()
+
+        items = [{Header("Accept"): 1}, {Header("ACCEPT"): 2}]
+        expected = [{"Accept": 1}, {"ACCEPT": 2}]
+        for sort_keys in (False, True):
+            self.assertEqual(json.loads(json.dumps(items, sort_keys=sort_keys)),
+                             expected)
+
     def test_large_dict(self):
         """Large dict stresses the PyDict_Next iteration path."""
         d = {"key_%d" % i: i for i in range(1000)}
