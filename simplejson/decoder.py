@@ -399,7 +399,7 @@ class JSONDecoder(object):
         instance containing a JSON document)
 
         """
-        if _PY3 and isinstance(s, bytes):
+        if _PY3 and isinstance(s, (bytes, bytearray)):
             s = str(s, self.encoding)
         obj, end = self.raw_decode(s)
         end = _w(s, end).end()

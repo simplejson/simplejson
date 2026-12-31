@@ -4,7 +4,7 @@ from unittest import TestCase
 
 import sys
 import simplejson as json
-from simplejson.compat import StringIO, b, binary_type
+from simplejson.compat import PY3, StringIO, b, binary_type
 from simplejson import OrderedDict
 
 
@@ -169,6 +169,17 @@ class TestDecode(TestCase):
         self.assertEqual(cls().decode(data), u'\u20ac')
         self.assertEqual(cls(encoding='latin1').decode(data), u'\xe2\x82\xac')
         self.assertEqual(cls(encoding=None).decode(data), u'\u20ac')
+
+        # bytearray is accepted by the standard library's loads() and
+        # is what recv_into()-style buffers produce; decode() already
+        # accepts bytes, so it should accept bytearray the same way.
+        if PY3:
+            data = bytearray(b('"\xe2\x82\xac"'))
+            self.assertEqual(cls().decode(data), u'\u20ac')
+            self.assertEqual(cls(encoding='latin1').decode(data),
+                             u'\xe2\x82\xac')
+            self.assertEqual(cls(encoding=None).decode(data), u'\u20ac')
+            self.assertEqual(json.loads(bytearray(b('[1, 2]'))), [1, 2])
 
     def test_bounds_checking(self):
         # https://github.com/simplejson/simplejson/issues/98
