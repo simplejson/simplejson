@@ -339,6 +339,18 @@ class TestDictEncodingPaths(TestCase):
             json.dumps(d, sort_keys=True),
             '{"a": 1, "m": 13, "z": 26}')
 
+    def test_sorting_preserves_dict_subclass_items(self):
+        class D(dict):
+            def items(self):
+                return self.pairs
+
+        for options in (dict(sort_keys=True),
+                        dict(item_sort_key=lambda item: item[1])):
+            d = D(z=26, a=1)
+            d.pairs = [('z', 26), ('a', 1)]
+            self.assertEqual(json.dumps(d, **options), '{"a": 1, "z": 26}')
+            self.assertEqual(d.pairs, [('z', 26), ('a', 1)])
+
     def test_non_string_keys_fast_path(self):
         """Fast path with non-string keys that get stringified."""
         d = {1: "int", 2.5: "float", True: "bool", None: "none"}

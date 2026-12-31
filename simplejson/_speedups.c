@@ -1173,14 +1173,23 @@ encoder_dict_iteritems(PyEncoderObject *s, PyObject *dct)
     Py_ssize_t i;
     if (PyDict_CheckExact(dct))
         items = PyDict_Items(dct);
+    else if (s->item_sort_kw != Py_None) {
+        /* PyMapping_Items can return the very list owned by a dict
+         * subclass. Materialize a private list for the in-place sort
+         * directly from items(), so views need only one allocation. */
+        PyObject *source = PyObject_CallMethod(dct, "items", NULL);
+        if (source == NULL)
+            return NULL;
+        items = PySequence_List(source);
+        Py_DECREF(source);
+    }
     else
         items = PyMapping_Items(dct);
     if (items == NULL)
         return NULL;
 #if PY_MAJOR_VERSION < 3
-    /* Python 3's PyMapping_Items always makes a list, but Python 2's
-     * returns whatever items() returned, and the sort below reads it as
-     * a list. */
+    /* Python 2's PyMapping_Items can return an arbitrary iterable
+     * on the unsorted path. */
     if (!PyList_CheckExact(items)) {
         PyObject *items_list = PySequence_List(items);
         Py_DECREF(items);
