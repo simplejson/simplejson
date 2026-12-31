@@ -29,6 +29,19 @@ class TestDump(TestCase):
         json.dump({}, sio)
         self.assertEqual(sio.getvalue(), '{}')
 
+    def test_false_valued_dict(self):
+        class Result(dict):
+            def __bool__(self):
+                return self['ok']
+
+            __nonzero__ = __bool__
+
+        result = Result(ok=False, reason='timeout')
+        expected = {'ok': False, 'reason': 'timeout'}
+        self.assertEqual(json.loads(json.dumps(result)), expected)
+        self.assertEqual(json.loads(json.dumps([result], sort_keys=True)),
+                         [expected])
+
     def test_constants(self):
         for c in [None, True, False]:
             self.assertTrue(json.loads(json.dumps(c)) is c)
