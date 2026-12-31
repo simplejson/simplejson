@@ -362,8 +362,11 @@ class JSONEncoder(object):
             return u''.join(chunks)
 
     def iterencode(self, o):
-        """Encode the given object and yield each string
-        representation as available.
+        """Encode the given object and return an iterable of string chunks.
+
+        Returning chunks does not guarantee incremental processing.
+        The C encoder currently buffers the entire output before returning,
+        even when indent is set. This implementation detail may change.
 
         For example::
 

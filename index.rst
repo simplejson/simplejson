@@ -792,11 +792,15 @@ Encoders and decoders
 
    .. method:: iterencode(o)
 
-      Encode the given object, *o*, and yield each string representation as
-      available.  For example::
+      Encode the given object, *o*, and return an iterable of string chunks.
+      For example::
 
             for chunk in JSONEncoder().iterencode(bigobject):
                 mysocket.write(chunk)
+
+      Returning chunks does not guarantee incremental processing.
+      The C encoder currently buffers the entire output before returning,
+      even when *indent* is set. This implementation detail may change.
 
       Note that :meth:`encode` has much better performance than
       :meth:`iterencode`.
