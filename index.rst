@@ -858,6 +858,19 @@ Exceptions
 
         The column corresponding to end (may be ``None``)
 
+.. exception:: JSONDecodeRecursionError(msg, doc, pos, end=None)
+
+    Subclass of :exc:`JSONDecodeError` and :exc:`RecursionError`
+    (:exc:`RuntimeError` on Python 2), raised when a document's arrays and
+    objects are nested too deeply to decode within the interpreter's
+    recursion limit. :attr:`~JSONDecodeError.pos` is the index of the ``[``
+    or ``{`` that could not be entered. Because it is a
+    :exc:`JSONDecodeError`, ``except JSONDecodeError`` (or ``except
+    ValueError``) is enough to handle untrusted input; code that catches
+    :exc:`RecursionError` also keeps working.
+
+    .. versionadded:: 4.4.0
+
 
 Standard Compliance and Interoperability
 ----------------------------------------
@@ -977,6 +990,8 @@ Some JSON deserializer implementations may set limits on:
 
 This module does not impose any such limits beyond those of the relevant
 Python datatypes themselves or the Python interpreter itself.
+Input nested more deeply than the interpreter's recursion limit allows
+raises :exc:`JSONDecodeRecursionError`.
 
 When serializing to JSON, beware any such limitations in applications that may
 consume your JSON.  In particular, it is common for JSON numbers to be

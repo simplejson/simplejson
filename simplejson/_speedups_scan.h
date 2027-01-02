@@ -454,16 +454,14 @@ JSON_SCAN_FN(scan_once)(PyScannerObject *s, PyObject *pystr,
             break;
         case '{':
             /* object */
-            if (Py_EnterRecursiveCall(" while decoding a JSON object "
-                                      "from a string"))
+            if (enter_nested_value(s, ERR_RECURSION_OBJECT, idx))
                 return NULL;
             rval = JSON_SCAN_FN(_parse_object)(s, pystr, idx + 1, next_idx_ptr);
             Py_LeaveRecursiveCall();
             break;
         case '[':
             /* array */
-            if (Py_EnterRecursiveCall(" while decoding a JSON array "
-                                      "from a string"))
+            if (enter_nested_value(s, ERR_RECURSION_ARRAY, idx))
                 return NULL;
             rval = JSON_SCAN_FN(_parse_array)(s, pystr, idx + 1, next_idx_ptr);
             Py_LeaveRecursiveCall();

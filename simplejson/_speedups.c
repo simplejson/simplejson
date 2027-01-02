@@ -140,6 +140,7 @@ typedef struct {
     PyObject *JSON_attr_add_note;     /* "add_note" (PEP 678, 3.11+) */
     PyObject *RawJSONType;
     PyObject *JSONDecodeError;
+    PyObject *JSONDecodeRecursionError;
 } _speedups_state;
 
 #if PY_VERSION_HEX >= 0x030D0000
@@ -230,6 +231,8 @@ JSON_Accu_Destroy(JSON_Accu *acc);
 #define ERR_STRING_ESC4 "Invalid \\uXXXX escape sequence"
 #define ERR_TRAILING_COMMA_OBJECT "Illegal trailing comma before end of object"
 #define ERR_TRAILING_COMMA_ARRAY "Illegal trailing comma before end of array"
+#define ERR_RECURSION_OBJECT "Maximum recursion depth exceeded while decoding a JSON object"
+#define ERR_RECURSION_ARRAY "Maximum recursion depth exceeded while decoding a JSON array"
 
 
 typedef struct _PyScannerObject {
@@ -245,6 +248,10 @@ typedef struct _PyScannerObject {
     PyObject *parse_int;
     PyObject *parse_constant;
     PyObject *memo;
+    /* Index and message of the most recently opened array/object during
+     * the current scan_once call, or -1. See enter_nested_value. */
+    Py_ssize_t recursion_idx;
+    const char *recursion_msg;
 } PyScannerObject;
 
 /* X-macro listing every PyObject* field in PyScannerObject that must
@@ -424,6 +431,8 @@ static PyObject *
 _encoded_const(_speedups_state *state, PyObject *obj);
 static void
 raise_errmsg(_speedups_state *state, const char *msg, PyObject *s, Py_ssize_t end);
+static int
+enter_nested_value(PyScannerObject *s, const char *msg, Py_ssize_t idx);
 static PyObject *
 encoder_encode_string(PyEncoderObject *s, PyObject *obj);
 static int
@@ -1296,6 +1305,86 @@ raise_errmsg(_speedups_state *state, const char *msg, PyObject *s, Py_ssize_t en
     PyObject *exc = PyObject_CallFunction(JSONDecodeError, "(zOn)", msg, s, end);
     if (exc) {
         PyErr_SetObject(JSONDecodeError, exc);
+        Py_DECREF(exc);
+    }
+}
+
+/* Py_EnterRecursiveCall for a nested array or object starting at idx.
+ * Returns 0 on success (the caller must Py_LeaveRecursiveCall) and -1 with
+ * an exception set on failure. The position of every array/object opened is
+ * recorded so that scanner_call can replace a RecursionError with
+ * JSONDecodeRecursionError once the stack has unwound. It can't be built
+ * where the limit is hit: constructing it calls Python code, which would
+ * fail again for lack of stack. Recording every open, not only a failed
+ * one, also covers Python < 3.12, where a hook or parse_float call at the
+ * innermost level can be what hits the shared recursion limit. */
+static int
+enter_nested_value(PyScannerObject *s, const char *msg, Py_ssize_t idx)
+{
+    s->recursion_idx = idx;
+    s->recursion_msg = msg;
+    return Py_EnterRecursiveCall(" while decoding a JSON document");
+}
+
+/* Return 1 if exc is the interpreter's own recursion limit error, judged by
+ * its message, so that a RecursionError a hook raises itself passes
+ * through. Python 3.14+ reports C stack exhaustion as "Stack overflow". */
+static int
+is_recursion_limit_error(PyObject *exc)
+{
+    int rval = 0;
+    PyObject *str = PyObject_Str(exc);
+    const char *msg;
+    if (str == NULL) {
+        PyErr_Clear();
+        return 0;
+    }
+#if PY_MAJOR_VERSION >= 3
+    msg = PyUnicode_AsUTF8(str);
+#else
+    msg = PyString_AsString(str);
+#endif
+    if (msg == NULL)
+        PyErr_Clear();
+    else
+        rval = (strncmp(msg, "maximum recursion depth exceeded", 32) == 0 ||
+                strncmp(msg, "Stack overflow", 14) == 0);
+    Py_DECREF(str);
+    return rval;
+}
+
+/* If scan_once failed because the input was nested too deeply, replace the
+ * RecursionError (RuntimeError on Python 2) with JSONDecodeRecursionError,
+ * a subclass of both JSONDecodeError and RecursionError, so that
+ * `except JSONDecodeError` catches it. */
+static void
+convert_recursion_error(_speedups_state *state, PyScannerObject *s, PyObject *pystr)
+{
+    PyObject *exc_type, *exc_value, *exc_tb, *exc;
+    if (s->recursion_idx < 0 || !PyErr_Occurred())
+        return;
+    if (PyErr_ExceptionMatches(state->JSONDecodeRecursionError))
+        return;
+#if PY_MAJOR_VERSION >= 3
+    if (!PyErr_ExceptionMatches(PyExc_RecursionError))
+        return;
+#else
+    if (!PyErr_ExceptionMatches(PyExc_RuntimeError))
+        return;
+#endif
+    PyErr_Fetch(&exc_type, &exc_value, &exc_tb);
+    PyErr_NormalizeException(&exc_type, &exc_value, &exc_tb);
+    if (exc_value == NULL || !is_recursion_limit_error(exc_value)) {
+        PyErr_Restore(exc_type, exc_value, exc_tb);
+        return;
+    }
+    Py_XDECREF(exc_type);
+    Py_XDECREF(exc_value);
+    Py_XDECREF(exc_tb);
+    exc = PyObject_CallFunction(state->JSONDecodeRecursionError, "(zOn)",
+                                s->recursion_msg, pystr, s->recursion_idx);
+    if (exc) {
+        PyErr_SetObject(state->JSONDecodeRecursionError, exc);
         Py_DECREF(exc);
     }
 }
@@ -2401,6 +2490,7 @@ scanner_call(PyObject *self, PyObject *args, PyObject *kwds)
 
     Py_BEGIN_CRITICAL_SECTION(self);
 
+    s->recursion_idx = -1;
     if (PyUnicode_Check(pystr)) {
         rval = scan_once_unicode(s, pystr, idx, &next_idx);
     }
@@ -2409,6 +2499,8 @@ scanner_call(PyObject *self, PyObject *args, PyObject *kwds)
         rval = scan_once_str(s, pystr, idx, &next_idx);
     }
 #endif /* PY_MAJOR_VERSION < 3 */
+    if (rval == NULL)
+        convert_recursion_error(get_speedups_state(s->module_ref), s, pystr);
     PyDict_Clear(s->memo);
 
     Py_END_CRITICAL_SECTION();
@@ -2464,6 +2556,8 @@ scanner_new(PyTypeObject *type, PyObject *args, PyObject *kwds)
     s->module_ref = _speedups_module;  /* borrowed */
 #endif
     Py_INCREF(s->module_ref);
+    s->recursion_idx = -1;
+    s->recursion_msg = NULL;
 
     if (s->memo == NULL) {
         s->memo = PyDict_New();
@@ -4077,6 +4171,7 @@ reset_speedups_state_constants(_speedups_state *state)
     Py_CLEAR(state->JSON_attr_add_note);
     Py_CLEAR(state->RawJSONType);
     Py_CLEAR(state->JSONDecodeError);
+    Py_CLEAR(state->JSONDecodeRecursionError);
 }
 
 /* Shared initializer for per-module state. Called from module_exec
@@ -4152,6 +4247,10 @@ init_speedups_state(_speedups_state *state, PyObject *module)
         return -1;
     state->JSONDecodeError = import_dependency("simplejson.errors", "JSONDecodeError");
     if (state->JSONDecodeError == NULL)
+        return -1;
+    state->JSONDecodeRecursionError = import_dependency(
+        "simplejson.errors", "JSONDecodeRecursionError");
+    if (state->JSONDecodeRecursionError == NULL)
         return -1;
 
     {
@@ -4269,6 +4368,7 @@ speedups_traverse(PyObject *m, visitproc visit, void *arg)
     Py_VISIT(state->JSON_attr_encoded_json);
     Py_VISIT(state->RawJSONType);
     Py_VISIT(state->JSONDecodeError);
+    Py_VISIT(state->JSONDecodeRecursionError);
     return 0;
 }
 
