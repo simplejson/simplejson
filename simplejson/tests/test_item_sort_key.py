@@ -5,6 +5,21 @@ from operator import itemgetter
 from simplejson.compat import StringIO
 
 class TestItemSortKey(TestCase):
+    def test_sorted_dict_reads_items_once(self):
+        class CountingDict(dict):
+            calls = 0
+
+            def items(self):
+                self.calls += 1
+                return dict.items(self)
+
+            iteritems = items
+
+        for options in (dict(sort_keys=True), dict(item_sort_key=itemgetter(0))):
+            value = CountingDict(b=2, a=1)
+            self.assertEqual(json.dumps(value, **options), '{"a": 1, "b": 2}')
+            self.assertEqual(value.calls, 1)
+
     def test_simple_first(self):
         a = {'a': 1, 'c': 5, 'jack': 'jill', 'pick': 'axe', 'array': [1, 5, 6, 9], 'tuple': (83, 12, 3), 'crate': 'dog', 'zeak': 'oh'}
         self.assertEqual(
