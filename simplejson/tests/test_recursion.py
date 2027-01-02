@@ -174,6 +174,9 @@ class TestDecodeRecursion(TestCase):
             self.assertEqual(str(cm.exception), 'user bug')
 
     @skip_if_emscripten
+    @skipIf(getattr(getattr(sys, 'implementation', None), 'name', None) == 'graalpy',
+            'GraalPy can raise MemoryError instead of RecursionError '
+            'near its stack limit')
     def test_near_limit_with_hooks(self):
         # On Python < 3.12 nesting and Python calls share one recursion
         # limit, so a hook called at the innermost level can be what hits
