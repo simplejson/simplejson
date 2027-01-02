@@ -20,13 +20,16 @@ ERR_RECURSION_ARRAY = 'Maximum recursion depth exceeded while decoding a JSON ar
 
 def _is_recursion_limit(exc):
     """Return True if exc is the interpreter's own recursion limit error
-    that has not already been converted to JSONDecodeRecursionError."""
+    that has not already been converted to JSONDecodeRecursionError.
+
+    It is judged by its message, so that a RecursionError a hook raises
+    itself (or, on Python 2, any other RuntimeError) passes through.
+    Python 3.14+ reports C stack exhaustion as "Stack overflow"."""
     if isinstance(exc, JSONDecodeRecursionError):
         return False
-    if _RecursionError is RuntimeError:
-        # Python 2 has no RecursionError; leave other RuntimeErrors alone.
-        return str(exc).startswith('maximum recursion depth exceeded')
-    return True
+    msg = str(exc)
+    return (msg.startswith('maximum recursion depth exceeded') or
+            msg.startswith('Stack overflow'))
 
 
 NUMBER_RE = re.compile(

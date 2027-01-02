@@ -162,6 +162,38 @@ class TestDecodeRecursion(TestCase):
             json.loads('[[{"a": 1}]]', object_hook=hook)
         self.assertFalse(isinstance(cm.exception, JSONDecodeError))
 
+    def test_hook_recursion_error_passes_through(self):
+        # A RecursionError a hook raises itself is not about nesting depth.
+        def hook(obj):
+            raise _RecursionError('user bug')
+        for kw in ({'object_hook': hook}, {'array_hook': hook},
+                   {'parse_float': hook}):
+            with self.assertRaises(_RecursionError) as cm:
+                json.loads('[{"a": [1.5]}]', **kw)
+            self.assertFalse(isinstance(cm.exception, JSONDecodeError))
+            self.assertEqual(str(cm.exception), 'user bug')
+
+    @skip_if_emscripten
+    def test_near_limit_with_hooks(self):
+        # On Python < 3.12 nesting and Python calls share one recursion
+        # limit, so a hook called at the innermost level can be what hits
+        # it. Whatever depth that happens at, it must be a JSONDecodeError.
+        limit = sys.getrecursionlimit()
+        identity = lambda value: value
+        cases = [
+            ('[', ']', {'use_decimal': True}),
+            ('[', ']', {'array_hook': identity}),
+            ('{"a":', '}', {'use_decimal': True}),
+            ('{"a":', '}', {'object_hook': identity}),
+        ]
+        for depth in range(max(1, limit - 60), limit + 10):
+            for open_, close, kw in cases:
+                doc = open_ * depth + '1.5' + close * depth
+                try:
+                    json.loads(doc, **kw)
+                except JSONDecodeRecursionError:
+                    pass
+
     def test_pickle(self):
         e = JSONDecodeRecursionError('Maximum recursion depth exceeded', '[[[', 2)
         e2 = pickle.loads(pickle.dumps(e))

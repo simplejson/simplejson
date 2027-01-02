@@ -248,8 +248,8 @@ typedef struct _PyScannerObject {
     PyObject *parse_int;
     PyObject *parse_constant;
     PyObject *memo;
-    /* Index and message of the array/object that hit the recursion limit
-     * during the current scan_once call, or -1. See enter_nested_value. */
+    /* Index and message of the most recently opened array/object during
+     * the current scan_once call, or -1. See enter_nested_value. */
     Py_ssize_t recursion_idx;
     const char *recursion_msg;
 } PyScannerObject;
@@ -1311,21 +1311,46 @@ raise_errmsg(_speedups_state *state, const char *msg, PyObject *s, Py_ssize_t en
 
 /* Py_EnterRecursiveCall for a nested array or object starting at idx.
  * Returns 0 on success (the caller must Py_LeaveRecursiveCall) and -1 with
- * an exception set on failure. When the interpreter's recursion limit is
- * hit, the position is recorded so that scanner_call can replace the
- * RecursionError with JSONDecodeRecursionError once the stack has unwound.
- * It can't be built here: constructing it calls Python code, which would
- * fail again for lack of stack. */
+ * an exception set on failure. The position of every array/object opened is
+ * recorded so that scanner_call can replace a RecursionError with
+ * JSONDecodeRecursionError once the stack has unwound. It can't be built
+ * where the limit is hit: constructing it calls Python code, which would
+ * fail again for lack of stack. Recording every open, not only a failed
+ * one, also covers Python < 3.12, where a hook or parse_float call at the
+ * innermost level can be what hits the shared recursion limit. */
 static int
 enter_nested_value(PyScannerObject *s, const char *msg, Py_ssize_t idx)
 {
-    if (!Py_EnterRecursiveCall(" while decoding a JSON document"))
+    s->recursion_idx = idx;
+    s->recursion_msg = msg;
+    return Py_EnterRecursiveCall(" while decoding a JSON document");
+}
+
+/* Return 1 if exc is the interpreter's own recursion limit error, judged by
+ * its message, so that a RecursionError a hook raises itself passes
+ * through. Python 3.14+ reports C stack exhaustion as "Stack overflow". */
+static int
+is_recursion_limit_error(PyObject *exc)
+{
+    int rval = 0;
+    PyObject *str = PyObject_Str(exc);
+    const char *msg;
+    if (str == NULL) {
+        PyErr_Clear();
         return 0;
-    if (s->recursion_idx < 0) {
-        s->recursion_idx = idx;
-        s->recursion_msg = msg;
     }
-    return -1;
+#if PY_MAJOR_VERSION >= 3
+    msg = PyUnicode_AsUTF8(str);
+#else
+    msg = PyString_AsString(str);
+#endif
+    if (msg == NULL)
+        PyErr_Clear();
+    else
+        rval = (strncmp(msg, "maximum recursion depth exceeded", 32) == 0 ||
+                strncmp(msg, "Stack overflow", 14) == 0);
+    Py_DECREF(str);
+    return rval;
 }
 
 /* If scan_once failed because the input was nested too deeply, replace the
@@ -1335,7 +1360,7 @@ enter_nested_value(PyScannerObject *s, const char *msg, Py_ssize_t idx)
 static void
 convert_recursion_error(_speedups_state *state, PyScannerObject *s, PyObject *pystr)
 {
-    PyObject *exc;
+    PyObject *exc_type, *exc_value, *exc_tb, *exc;
     if (s->recursion_idx < 0 || !PyErr_Occurred())
         return;
     if (PyErr_ExceptionMatches(state->JSONDecodeRecursionError))
@@ -1347,7 +1372,15 @@ convert_recursion_error(_speedups_state *state, PyScannerObject *s, PyObject *py
     if (!PyErr_ExceptionMatches(PyExc_RuntimeError))
         return;
 #endif
-    PyErr_Clear();
+    PyErr_Fetch(&exc_type, &exc_value, &exc_tb);
+    PyErr_NormalizeException(&exc_type, &exc_value, &exc_tb);
+    if (exc_value == NULL || !is_recursion_limit_error(exc_value)) {
+        PyErr_Restore(exc_type, exc_value, exc_tb);
+        return;
+    }
+    Py_XDECREF(exc_type);
+    Py_XDECREF(exc_value);
+    Py_XDECREF(exc_tb);
     exc = PyObject_CallFunction(state->JSONDecodeRecursionError, "(zOn)",
                                 s->recursion_msg, pystr, s->recursion_idx);
     if (exc) {
